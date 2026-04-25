@@ -4,6 +4,11 @@ import { useAppServices } from "@/app/providers";
 import { InfoCard } from "@/components/ui/info-card";
 import { PageShell } from "@/components/ui/page-shell";
 import type { Family } from "@/types/entities";
+import { 
+  deduplicateAccountsAndAssets, 
+  validateAccountAssetConsistency,
+  printAssetSummary,
+} from "@/db/scripts/deduplicate-accounts-assets";
 
 const testCases = [
   {
@@ -54,6 +59,10 @@ export function TestingPage() {
   const [seeding, setSeeding] = useState(false);
   const [seedResult, setSeedResult] = useState<string | null>(null);
   const [seedError, setSeedError] = useState<string | null>(null);
+  
+  // ✅ 新增：数据清洗状态
+  const [deduplicating, setDeduplicating] = useState(false);
+  const [dedupReport, setDedupReport] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -95,8 +104,59 @@ export function TestingPage() {
     setGoalCount(0);
     setSeedResult(null);
     setSeedError(null);
+    setDedupReport(null);
     setClearing(false);
     navigate("/testing", { replace: true });
+  }
+
+  // ✅ 新增：数据清洗处理函数
+  async function handleDeduplicate() {
+    if (!family) {
+      alert("请先填充测试数据");
+      return;
+    }
+
+    setDeduplicating(true);
+    setDedupReport(null);
+
+    try {
+      console.log("\n========== 开始数据清洗 ==========");
+      
+      // 1. 执行去重
+      const report = await deduplicateAccountsAndAssets(family.id, "keep_asset");
+      
+      // 2. 验证一致性
+      await validateAccountAssetConsistency(family.id);
+      
+      // 3. 打印统计摘要
+      await printAssetSummary(family.id);
+      
+      // 4. 生成报告
+      const reportText = [
+        `✅ 数据清洗完成！`,
+        ``,
+        `发现重复: ${report.duplicatesFound} 个`,
+        `清空账户余额: ${report.accountsUpdated.length} 个`,
+        `删除资产记录: ${report.duplicatesRemoved.length} 个`,
+        ``,
+        `当前数据:`,
+        `  - 账户数: ${report.totalAccounts}`,
+        `  - 资产数: ${report.totalAssets - report.duplicatesRemoved.length}`,
+      ].join("\n");
+      
+      setDedupReport(reportText);
+      console.log("\n" + reportText);
+      console.log("==================================\n");
+      
+      alert("数据清洗完成！请查看Console日志获取详细信息。");
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "数据清洗失败";
+      setDedupReport(`❌ 错误: ${errorMsg}`);
+      console.error("[数据清洗] 失败:", error);
+      alert(errorMsg);
+    } finally {
+      setDeduplicating(false);
+    }
   }
 
   async function handleSeed() {
@@ -742,6 +802,29 @@ export function TestingPage() {
           >
             {clearing ? "正在清空..." : "清空本地数据重测"}
           </button>
+          {/* ✅ 新增：数据清洗按钮 */}
+          <button
+            className="ghost-button"
+            type="button"
+            onClick={handleDeduplicate}
+            disabled={!ready || !family || deduplicating}
+            style={{ marginTop: "8px" }}
+          >
+            {deduplicating ? "清洗中..." : "🧹 清洗账户/资产重复数据"}
+          </button>
+          {dedupReport && (
+            <div style={{ 
+              marginTop: "12px", 
+              padding: "12px", 
+              backgroundColor: "#f0fdf4", 
+              borderLeft: "4px solid #10b981",
+              borderRadius: "4px",
+              fontSize: "14px",
+              whiteSpace: "pre-line"
+            }}>
+              {dedupReport}
+            </div>
+          )}
         </div>
       </InfoCard>
 
