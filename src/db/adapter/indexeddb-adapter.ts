@@ -13,6 +13,7 @@ const STORE_NAMES = {
   analysisOutputs: "analysis_outputs",
   assistantSessions: "assistant_sessions",
   assistantMessages: "assistant_messages",
+  projectionSnapshots: "projection_snapshots",
 } as const;
 
 export type StoreName = (typeof STORE_NAMES)[keyof typeof STORE_NAMES];
@@ -83,6 +84,12 @@ function ensureSchema(db: IDBDatabase): void {
     const store = db.createObjectStore(STORE_NAMES.assistantMessages, { keyPath: "id" });
     store.createIndex("sessionId", "sessionId", { unique: false });
     store.createIndex("familyId", "familyId", { unique: false });
+  }
+
+  if (!db.objectStoreNames.contains(STORE_NAMES.projectionSnapshots)) {
+    const store = db.createObjectStore(STORE_NAMES.projectionSnapshots, { keyPath: "id" });
+    store.createIndex("familyId", "familyId", { unique: false });
+    store.createIndex("expiresAt", "expiresAt", { unique: false });
   }
 }
 

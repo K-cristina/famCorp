@@ -300,3 +300,75 @@ export interface AssistantMessage {
   structuredPayloadJson: string;
   createdAt: string;
 }
+
+// ==================== 现金流预测相关类型 ====================
+
+/**
+ * 预测参数配置
+ */
+export interface ProjectionParams {
+  /** 起始年份 (默认当前年份) */
+  startYear: number;
+  /** 结束年龄 (默认90岁) */
+  endAge: number;
+  /** 年收入增长率 (默认3%) */
+  incomeGrowthRate: number;
+  /** 年通胀率 (默认2.5%) */
+  inflationRate: number;
+  /** 投资收益率 (默认4%) */
+  investmentReturnRate: number;
+}
+
+/**
+ * 年度现金流预测结果
+ */
+export interface YearlyCashflowProjection {
+  /** 年份 */
+  year: number;
+  /** 家庭主要成员平均年龄 */
+  averageAge: number;
+  /** 总收入 */
+  totalIncome: number;
+  /** 总支出 */
+  totalExpense: number;
+  /** 负债还款 */
+  debtPayment: number;
+  /** 净现金流 */
+  netCashflow: number;
+  /** 年末现金余额 */
+  cashBalance: number;
+  /** 是否出现资金断裂 */
+  isBankruptcy: boolean;
+}
+
+/**
+ * 现金流预测完整结果
+ */
+export interface CashflowProjectionResult {
+  /** 家庭ID */
+  familyId: string;
+  /** 预测参数 */
+  params: ProjectionParams;
+  /** 年度预测数据 */
+  yearlyData: YearlyCashflowProjection[];
+  /** 首次破产年份 (null表示不会破产) */
+  bankruptcyYear: number | null;
+  /** 最低现金余额 */
+  minCashBalance: number;
+  /** 最低现金余额对应年份 */
+  minCashBalanceYear: number | null;
+  /** 预测生成时间 */
+  generatedAt: string;
+}
+
+/**
+ * 预测快照 (用于存储到IndexedDB)
+ */
+export interface ProjectionSnapshot {
+  id: string;
+  familyId: string;
+  params: ProjectionParams;
+  result: CashflowProjectionResult;
+  createdAt: string;
+  expiresAt: string; // 过期时间 (7天后)
+}
