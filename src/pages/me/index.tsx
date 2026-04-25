@@ -174,9 +174,13 @@ export function MePage() {
           <Link className="action-link" to="/testing">
             打开测试入口
           </Link>
-          <Link className="action-link" to="/db-viewer">
-            数据库查看器
-          </Link>
+          {/* 数据库查看器 - 仅开发环境 */}
+          {/* @ts-ignore - Vite 环境变量 */}
+          {import.meta.env.DEV && (
+            <Link className="action-link" to="/db-viewer">
+              数据库查看器
+            </Link>
+          )}
           <button className="ghost-button" type="button" onClick={handleClearLocalData}>
             清空本地测试数据
           </button>

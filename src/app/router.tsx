@@ -8,8 +8,18 @@ import { GoalsPage } from "@/pages/goals";
 import { ReportsPage } from "@/pages/reports";
 import { AssistantPage } from "@/pages/assistant";
 import { MePage } from "@/pages/me";
-import { TestingPage } from "@/pages/testing";
-import { DatabaseViewerPage } from "@/pages/database-viewer";
+
+// ==================== 开发/测试工具 (仅开发环境可用) ====================
+// @ts-ignore - Vite 环境变量
+const isDev = import.meta.env.DEV;
+let TestingPage: React.ComponentType | null = null;
+let DatabaseViewerPage: React.ComponentType | null = null;
+
+if (isDev) {
+  // 仅在开发环境下动态导入，减少生产包体积
+  import("@/pages/testing").then(m => { TestingPage = m.TestingPage; });
+  import("@/pages/database-viewer").then(m => { DatabaseViewerPage = m.DatabaseViewerPage; });
+}
 
 export function AppRouter() {
   return (
@@ -24,8 +34,15 @@ export function AppRouter() {
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/me" element={<MePage />} />
-          <Route path="/testing" element={<TestingPage />} />
-          <Route path="/db-viewer" element={<DatabaseViewerPage />} />
+          
+          {/* ==================== 开发/测试路由 (仅开发环境) ==================== */}
+          {isDev && TestingPage && (
+            <Route path="/testing" element={<TestingPage />} />
+          )}
+          {isDev && DatabaseViewerPage && (
+            <Route path="/db-viewer" element={<DatabaseViewerPage />} />
+          )}
+          
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppProviders>
