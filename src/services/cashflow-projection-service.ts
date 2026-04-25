@@ -61,6 +61,14 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
       this.assets.listByFamily(familyId),
     ]);
     
+    // 🔍 调试日志：打印关键数据
+    console.log("[现金流预测] 原始数据统计:");
+    console.log("  - 成员数:", members.length);
+    console.log("  - 流水记录数:", cashflows.length);
+    console.log("  - 负债数:", liabilities.length);
+    console.log("  - 目标数:", goals.length);
+    console.log("  - 资产数:", assets.length);
+    
     // 验证数据完整性
     if (members.length === 0) {
       throw new Error("请先添加家庭成员");
@@ -70,6 +78,13 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     const baseAnnualIncome = this.calculateBaseIncome(members, cashflows);
     const baseAnnualExpense = this.calculateBaseExpense(cashflows);
     const initialCashBalance = this.calculateInitialCashBalance(assets);
+    
+    // 🔍 调试日志：打印基准值
+    console.log("[现金流预测] 基准值计算:");
+    console.log("  - 基准年收入:", baseAnnualIncome.toLocaleString());
+    console.log("  - 基准年支出:", baseAnnualExpense.toLocaleString());
+    console.log("  - 初始现金余额:", initialCashBalance.toLocaleString());
+    console.log("  - 月结余率:", ((baseAnnualIncome - baseAnnualExpense) / baseAnnualIncome * 100).toFixed(1) + "%");
     
     // 确定预测范围
     const currentYear = mergedParams.startYear;
@@ -113,6 +128,30 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
       
       const netCashflow = income + investmentReturn - expense - debtPayment;
       cashBalance += netCashflow;
+      
+      // 🔍 调试日志：打印第一年详细计算
+      if (year === currentYear) {
+        console.log(`[现金流预测] 第一年(${year})详细计算:`);
+        console.log("  - 收入:", income.toLocaleString());
+        console.log("  - 支出:", expense.toLocaleString());
+        console.log("  - 负债还款:", debtPayment.toLocaleString());
+        console.log("  - 投资收益:", investmentReturn.toLocaleString());
+        console.log("  - 净现金流:", netCashflow.toLocaleString());
+        console.log("  - 年初现金余额:", (cashBalance - netCashflow).toLocaleString());
+        console.log("  - 年末现金余额:", cashBalance.toLocaleString());
+        
+        // 检查是否有大额目标支出
+        const goalPayments = goals.filter(g => {
+          if (!g.targetDate) return false;
+          return new Date(g.targetDate).getFullYear() === year;
+        });
+        if (goalPayments.length > 0) {
+          console.log("  - ⚠️ 当年大额目标支出:");
+          goalPayments.forEach(g => {
+            console.log("    *", g.name, ":", g.targetAmount.toLocaleString());
+          });
+        }
+      }
       
       const isBankruptcy = cashBalance < 0;
       if (isBankruptcy && bankruptcyYear === null) {
