@@ -225,18 +225,32 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
   }
 
   private calculateInitialCashBalance(assets: Asset[], accounts: Account[]): number {
-    // ✅ 修复：同时包含账户余额和高流动性资产
-    const accountBalances = accounts.reduce((sum, acc) => sum + acc.currentBalance, 0);
+    // ✅ 修复：同时包含账户余额和高流动性资产，避免重复计算
+    
+    // 获取所有已关联资产的账户ID（这些账户的余额不应重复计算）
+    const linkedAccountIds = new Set(
+      assets
+        .filter(a => a.accountId)
+        .map(a => a.accountId!)
+    );
+    
+    // 只计算未关联资产的账户余额
+    const unlinkedAccountBalances = accounts
+      .filter(acc => !linkedAccountIds.has(acc.id))
+      .reduce((sum, acc) => sum + acc.currentBalance, 0);
+    
+    // 所有高流动性资产（无论是否关联账户）
     const liquidAssets = assets
       .filter(a => a.liquidityLevel === "high")
       .reduce((sum, a) => sum + a.currentValue, 0);
     
     console.log("[现金流预测] 初始现金余额组成:");
-    console.log("  - 账户余额总和:", accountBalances.toLocaleString());
+    console.log("  - 未关联账户余额:", unlinkedAccountBalances.toLocaleString());
     console.log("  - 高流动性资产:", liquidAssets.toLocaleString());
-    console.log("  - 总计:", (accountBalances + liquidAssets).toLocaleString());
+    console.log("  - 总计:", (unlinkedAccountBalances + liquidAssets).toLocaleString());
+    console.log("  - 跳过关联账户数:", linkedAccountIds.size);
     
-    return accountBalances + liquidAssets;
+    return unlinkedAccountBalances + liquidAssets;
   }
 
   private getOldestMember(members: Member[]): Member {
