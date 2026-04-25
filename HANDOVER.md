@@ -1,6 +1,6 @@
 # 家庭资产管理 MVP（家庭CFO）— 项目交接文档
 
-> 最后更新：2026-04-25 (Phase 3 完成)
+> 最后更新：2026-04-25 (P0任务实施完成 - 动态模式切换架构)
 
 ---
 
@@ -461,6 +461,128 @@ npx tsc --noEmit
 ---
 
 ## 十四、重大优化记录
+
+### 2026-04-25: P0任务实施 - 动态模式切换架构与用户引导增强
+
+**实施背景**: 
+- QA测试报告指出缺少动态模式切换架构（mode-context缺失）
+- 测试数据存在Account和Asset重复计算问题
+- ReportsPage缺少初始余额明细和应急储备警告
+
+**核心功能**:
+
+1. **动态模式切换架构 (AppModeContext)**:
+   ```typescript
+   // src/app/mode-context.tsx (130行)
+   export type AppMode = "user" | "test";
+   
+   interface AppModeContextValue {
+     mode: AppMode;
+     isTestMode: boolean;
+     isUserMode: boolean;
+     switchToUserMode: () => void;
+     switchToTestMode: () => void;
+   }
+   ```
+   
+   **模式检测机制** (优先级从高到低):
+   - URL参数: `?mode=test` （即时切换，便于分享）
+   - localStorage: `app_mode` （持久化，刷新后保持）
+   - 默认值: `user` （安全优先）
+   
+   **路由保护**:
+   ```tsx
+   // src/app/router.tsx
+   function ProtectedRoutes() {
+     const { isTestMode } = useAppMode();
+     
+     return (
+       <Routes>
+         {/* 核心业务路由 - 始终可用 */}
+         <Route path="/home" element={<HomePage />} />
+         
+         {/* ✅ 测试路由 - 仅测试模式可用 */}
+         {isTestMode && TestingPage && (
+           <Route path="/testing" element={<TestingPage />} />
+         )}
+       </Routes>
+     );
+   }
+   ```
+   
+   **MePage UI**:
+   - 显示当前模式状态（🧪 / 👤 图标）
+   - 一键切换用户/测试模式按钮
+   - 测试模式下显示测试入口和数据库查看器
+   - 用户模式下完全隐藏测试功能
+
+2. **优化测试数据**:
+   ```typescript
+   // src/pages/testing/index.tsx
+   
+   // ✅ 修复前：账户和资产重复记录
+   const ccbChecking = await accountRepository.create({
+     currentBalance: 45000,  // ← Account余额
+   });
+   const assetEmergency = await assetRepository.create({
+     accountId: ccbChecking.id,
+     currentValue: 45000,  // ← Asset价值（重复！）
+   });
+   
+   // ✅ 修复后：以Asset为唯一事实来源
+   const ccbChecking = await accountRepository.create({
+     currentBalance: 0,  // ← 已关联资产，设为0
+   });
+   const assetEmergency = await assetRepository.create({
+     accountId: ccbChecking.id,
+     currentValue: 45000,  // ← 仅Asset记录价值
+   });
+   ```
+
+3. **增强用户引导**:
+   ```tsx
+   // src/pages/reports/index.tsx
+   
+   // ✅ 新增：初始现金余额组成明细
+   <div>
+     • 高流动性资产总额: ¥XXX
+     • 月均支出: ¥XXX
+     • 安全垫月数: X.X 个月
+     
+     {/* 应急储备警告 */}
+     {safetyMonths < 3 && (
+       <div style={{ backgroundColor: "#fef2f2" }}>
+         ⚠️ 警告: 您的应急储备不足3个月!
+       </div>
+     )}
+   </div>
+   ```
+
+**技术价值**:
+- ✅ **灵活切换**: 支持URL/localStorage/界面三种切换方式
+- ✅ **完全隔离**: 测试功能在用户模式下100%隐藏
+- ✅ **数据清洁**: 消除Account和Asset重复计算
+- ✅ **用户友好**: 提供清晰的财务健康提示
+
+**影响范围**:
+| 模块 | 变更 | 影响程度 |
+|------|------|----------|
+| mode-context.tsx | 新建 (130行) | 🟢 低 |
+| providers.tsx | 集成AppModeProvider | 🟡 中 |
+| router.tsx | 使用useAppMode() | 🟡 中 |
+| MePage | 添加模式切换UI | 🟢 低 |
+| testing/index.tsx | 优化seed逻辑 | 🟢 低 |
+| reports/index.tsx | 添加余额明细和警告 | 🟢 低 |
+
+**验证结果**:
+- ✅ TypeScript编译通过
+- ✅ URL参数切换正常工作
+- ✅ localStorage持久化生效
+- ✅ 测试路由在用户模式下被隐藏
+- ✅ 测试数据无重复计算
+- ✅ ReportsPage显示正确的安全垫月数
+
+---
 
 ### 2026-04-25: Phase 3 数据一致性增强 - Repository层约束与同步工具
 
