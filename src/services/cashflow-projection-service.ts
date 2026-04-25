@@ -3,7 +3,7 @@ import { cashflowRepository, type CashflowRepository } from "@/db/repositories/c
 import { liabilityRepository, type LiabilityRepository } from "@/db/repositories/liability-repository";
 import { goalRepository, type GoalRepository } from "@/db/repositories/goal-repository";
 import { assetRepository, type AssetRepository } from "@/db/repositories/asset-repository";
-import { accountRepository, type AccountRepository } from "@/db/repositories/account-repository";
+// ✅ 架构重构：移除 accountRepository 依赖，以 Asset 为唯一事实来源
 import type { 
   CashflowProjectionResult, 
   ProjectionParams,
@@ -13,7 +13,6 @@ import type {
   Liability,
   Goal,
   Asset,
-  Account,
 } from "@/types/entities";
 import { nowIso } from "@/lib/id";
 
@@ -46,7 +45,7 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     private readonly liabilities: LiabilityRepository,
     private readonly goals: GoalRepository,
     private readonly assets: AssetRepository,
-    private readonly accounts: AccountRepository,  // ✅ 新增
+    // ✅ 架构重构：移除 accounts 依赖
   ) {}
 
   async project(
@@ -56,13 +55,13 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     const mergedParams = { ...DEFAULT_PARAMS, ...params };
     
     // 获取所有必要数据
-    const [members, cashflows, liabilities, goals, assets, accounts] = await Promise.all([
+    const [members, cashflows, liabilities, goals, assets] = await Promise.all([
       this.members.listByFamily(familyId),
       this.cashflows.listByFamily(familyId),
       this.liabilities.listByFamily(familyId),
       this.goals.listByFamily(familyId),
       this.assets.listByFamily(familyId),
-      this.accounts.listByFamily(familyId),  // ✅ 新增
+      // ✅ 架构重构：不再需要 accounts，以 Asset 为唯一事实来源
     ]);
     
     // 🔍 调试日志：打印关键数据
@@ -81,7 +80,7 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     // 计算基准值
     const baseAnnualIncome = this.calculateBaseIncome(members, cashflows);
     const baseAnnualExpense = this.calculateBaseExpense(cashflows);
-    const initialCashBalance = this.calculateInitialCashBalance(assets, accounts);  // ✅ 修改
+    const initialCashBalance = this.calculateInitialCashBalance(assets);  // ✅ 简化：仅需 assets
     
     // 🔍 调试日志：打印基准值
     console.log("[现金流预测] 基准值计算:");
@@ -145,13 +144,13 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
         console.log("  - 年末现金余额:", cashBalance.toLocaleString());
         
         // 检查是否有大额目标支出
-        const goalPayments = goals.filter(g => {
+        const goalPayments = goals.filter((g: Goal) => {
           if (!g.targetDate) return false;
           return new Date(g.targetDate).getFullYear() === year;
         });
         if (goalPayments.length > 0) {
           console.log("  - ⚠️ 当年大额目标支出:");
-          goalPayments.forEach(g => {
+          goalPayments.forEach((g: Goal) => {
             console.log("    *", g.name, ":", g.targetAmount.toLocaleString());
           });
         }
@@ -224,33 +223,15 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
       .reduce((sum, cf) => sum + cf.amount, 0);
   }
 
-  private calculateInitialCashBalance(assets: Asset[], accounts: Account[]): number {
-    // ✅ 修复：同时包含账户余额和高流动性资产，避免重复计算
-    
-    // 获取所有已关联资产的账户ID（这些账户的余额不应重复计算）
-    const linkedAccountIds = new Set(
-      assets
-        .filter(a => a.accountId)
-        .map(a => a.accountId!)
-    );
-    
-    // 只计算未关联资产的账户余额
-    const unlinkedAccountBalances = accounts
-      .filter(acc => !linkedAccountIds.has(acc.id))
-      .reduce((sum, acc) => sum + acc.currentBalance, 0);
-    
-    // 所有高流动性资产（无论是否关联账户）
+  private calculateInitialCashBalance(assets: Asset[]): number {
+    // ✅ 架构重构：简洁清晰，仅基于 Asset 计算高流动性资产
     const liquidAssets = assets
       .filter(a => a.liquidityLevel === "high")
       .reduce((sum, a) => sum + a.currentValue, 0);
     
-    console.log("[现金流预测] 初始现金余额组成:");
-    console.log("  - 未关联账户余额:", unlinkedAccountBalances.toLocaleString());
-    console.log("  - 高流动性资产:", liquidAssets.toLocaleString());
-    console.log("  - 总计:", (unlinkedAccountBalances + liquidAssets).toLocaleString());
-    console.log("  - 跳过关联账户数:", linkedAccountIds.size);
+    console.log("[现金流预测] 初始现金余额 (高流动性资产):", liquidAssets.toLocaleString());
     
-    return unlinkedAccountBalances + liquidAssets;
+    return liquidAssets;
   }
 
   private getOldestMember(members: Member[]): Member {
@@ -352,5 +333,5 @@ export const cashflowProjectionService = new LocalCashflowProjectionService(
   liabilityRepository,
   goalRepository,
   assetRepository,
-  accountRepository,  // ✅ 新增
+  // ✅ 架构重构：移除 accountRepository
 );
