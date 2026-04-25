@@ -1,0 +1,15 @@
+:root {
+  color-scheme: light;
+  --bg: #f6f1e8;
+  --surface: #fffaf2;
+  --surface-strong: #f0e4d2;
+  --text: #1f1a17;
+  --muted: #6b625b;
+  --line: #d8c8b6;
+  --brand: #a24b2a;
+  --brand-soft: #f1d5c8;
+  --success: #2f7a54;
+  --danger: #a63d40;
+  --shadow: 0 12px 40px rgba(74, 44, 26, 0.08);
+  --radius: 18px;
+}
