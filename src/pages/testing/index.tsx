@@ -9,6 +9,11 @@ import {
   validateAccountAssetConsistency,
   printAssetSummary,
 } from "@/db/scripts/deduplicate-accounts-assets";
+import {
+  syncAccountBalances,
+  validateConsistency,
+  printAccountAssetMapping,
+} from "@/db/scripts/account-sync-service";
 
 const testCases = [
   {
@@ -63,6 +68,10 @@ export function TestingPage() {
   // ✅ 新增：数据清洗状态
   const [deduplicating, setDeduplicating] = useState(false);
   const [dedupReport, setDedupReport] = useState<string | null>(null);
+  
+  // ✅ Phase 3: 账户同步状态
+  const [syncing, setSyncing] = useState(false);
+  const [syncReport, setSyncReport] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -156,6 +165,64 @@ export function TestingPage() {
       alert(errorMsg);
     } finally {
       setDeduplicating(false);
+    }
+  }
+
+  // ✅ Phase 3: 账户同步处理函数
+  async function handleSyncAccounts() {
+    if (!family) {
+      alert("请先填充测试数据");
+      return;
+    }
+
+    setSyncing(true);
+    setSyncReport(null);
+
+    try {
+      console.log("\n========== 开始账户同步 ==========");
+      
+      // 1. 验证一致性
+      const validation = await validateConsistency(family.id);
+      
+      // 2. 打印映射关系
+      await printAccountAssetMapping(family.id);
+      
+      // 3. 执行同步
+      const report = await syncAccountBalances(family.id);
+      
+      // 4. 再次验证
+      const postValidation = await validateConsistency(family.id);
+      
+      // 5. 生成报告
+      const reportText = [
+        `✅ 账户同步完成！`,
+        ``,
+        `同步前:`,
+        `  - 一致账户: ${validation.consistentAccounts}/${validation.totalAccounts}`,
+        `  - 不一致账户: ${validation.inconsistentAccounts.length}`,
+        ``,
+        `同步操作:`,
+        `  - 已同步: ${report.syncedAccounts} 个账户`,
+        `  - 已跳过: ${report.skippedAccounts} 个账户（无关联资产）`,
+        `  - 发现差异: ${report.discrepancies.length} 个`,
+        ``,
+        `同步后:`,
+        `  - 一致账户: ${postValidation.consistentAccounts}/${postValidation.totalAccounts}`,
+        `  - 整体状态: ${postValidation.isConsistent ? "✅ 完全一致" : "❌ 仍有不一致"}`,
+      ].join("\n");
+      
+      setSyncReport(reportText);
+      console.log("\n" + reportText);
+      console.log("==================================\n");
+      
+      alert("账户同步完成！请查看Console日志获取详细信息。");
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "账户同步失败";
+      setSyncReport(`❌ 错误: ${errorMsg}`);
+      console.error("[账户同步] 失败:", error);
+      alert(errorMsg);
+    } finally {
+      setSyncing(false);
     }
   }
 
@@ -823,6 +890,30 @@ export function TestingPage() {
               whiteSpace: "pre-line"
             }}>
               {dedupReport}
+            </div>
+          )}
+          
+          {/* ✅ Phase 3: 账户同步按钮 */}
+          <button
+            className="ghost-button"
+            type="button"
+            onClick={handleSyncAccounts}
+            disabled={!ready || !family || syncing}
+            style={{ marginTop: "8px" }}
+          >
+            {syncing ? "同步中..." : "🔄 同步账户余额到资产总值"}
+          </button>
+          {syncReport && (
+            <div style={{ 
+              marginTop: "12px", 
+              padding: "12px", 
+              backgroundColor: "#eff6ff", 
+              borderLeft: "4px solid #3b82f6",
+              borderRadius: "4px",
+              fontSize: "14px",
+              whiteSpace: "pre-line"
+            }}>
+              {syncReport}
             </div>
           )}
         </div>

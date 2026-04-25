@@ -2,9 +2,11 @@ import type { Asset } from "@/types/entities";
 import type { CreateAssetInput, UpdateAssetInput } from "@/types/inputs";
 import { indexedDbAdapter } from "@/db/adapter/indexeddb-adapter";
 import { createId, nowIso } from "@/lib/id";
+import { accountRepository } from "./account-repository";
 
 export interface AssetRepository {
   listByFamily(familyId: string): Promise<Asset[]>;
+  getById(id: string): Promise<Asset | null>;
   create(input: CreateAssetInput): Promise<Asset>;
   update(id: string, patch: UpdateAssetInput): Promise<Asset>;
   remove(id: string): Promise<void>;
@@ -15,7 +17,22 @@ export class IndexedDbAssetRepository implements AssetRepository {
     return indexedDbAdapter.getAllByIndex<Asset>("assets", "familyId", familyId);
   }
 
+  async getById(id: string): Promise<Asset | null> {
+    return indexedDbAdapter.getById<Asset>("assets", id);
+  }
+
   async create(input: CreateAssetInput): Promise<Asset> {
+    // ✅ Phase 3: 验证 accountId 有效性（如果提供）
+    if (input.accountId) {
+      const account = await accountRepository.getById(input.accountId);
+      if (!account) {
+        throw new Error(`关联账户不存在: ${input.accountId}`);
+      }
+      if (account.familyId !== input.familyId) {
+        throw new Error("资产关联的账户必须属于同一家族");
+      }
+    }
+
     const timestamp = nowIso();
     const asset: Asset = {
       id: createId(),
