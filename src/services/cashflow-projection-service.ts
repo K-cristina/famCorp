@@ -3,6 +3,7 @@ import { cashflowRepository, type CashflowRepository } from "@/db/repositories/c
 import { liabilityRepository, type LiabilityRepository } from "@/db/repositories/liability-repository";
 import { goalRepository, type GoalRepository } from "@/db/repositories/goal-repository";
 import { assetRepository, type AssetRepository } from "@/db/repositories/asset-repository";
+import { accountRepository, type AccountRepository } from "@/db/repositories/account-repository";
 import type { 
   CashflowProjectionResult, 
   ProjectionParams,
@@ -12,6 +13,7 @@ import type {
   Liability,
   Goal,
   Asset,
+  Account,
 } from "@/types/entities";
 import { nowIso } from "@/lib/id";
 
@@ -44,6 +46,7 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     private readonly liabilities: LiabilityRepository,
     private readonly goals: GoalRepository,
     private readonly assets: AssetRepository,
+    private readonly accounts: AccountRepository,  // ✅ 新增
   ) {}
 
   async project(
@@ -53,12 +56,13 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     const mergedParams = { ...DEFAULT_PARAMS, ...params };
     
     // 获取所有必要数据
-    const [members, cashflows, liabilities, goals, assets] = await Promise.all([
+    const [members, cashflows, liabilities, goals, assets, accounts] = await Promise.all([
       this.members.listByFamily(familyId),
       this.cashflows.listByFamily(familyId),
       this.liabilities.listByFamily(familyId),
       this.goals.listByFamily(familyId),
       this.assets.listByFamily(familyId),
+      this.accounts.listByFamily(familyId),  // ✅ 新增
     ]);
     
     // 🔍 调试日志：打印关键数据
@@ -77,7 +81,7 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     // 计算基准值
     const baseAnnualIncome = this.calculateBaseIncome(members, cashflows);
     const baseAnnualExpense = this.calculateBaseExpense(cashflows);
-    const initialCashBalance = this.calculateInitialCashBalance(assets);
+    const initialCashBalance = this.calculateInitialCashBalance(assets, accounts);  // ✅ 修改
     
     // 🔍 调试日志：打印基准值
     console.log("[现金流预测] 基准值计算:");
@@ -220,11 +224,19 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
       .reduce((sum, cf) => sum + cf.amount, 0);
   }
 
-  private calculateInitialCashBalance(assets: Asset[]): number {
-    // 高流动性资产总和
-    return assets
+  private calculateInitialCashBalance(assets: Asset[], accounts: Account[]): number {
+    // ✅ 修复：同时包含账户余额和高流动性资产
+    const accountBalances = accounts.reduce((sum, acc) => sum + acc.currentBalance, 0);
+    const liquidAssets = assets
       .filter(a => a.liquidityLevel === "high")
       .reduce((sum, a) => sum + a.currentValue, 0);
+    
+    console.log("[现金流预测] 初始现金余额组成:");
+    console.log("  - 账户余额总和:", accountBalances.toLocaleString());
+    console.log("  - 高流动性资产:", liquidAssets.toLocaleString());
+    console.log("  - 总计:", (accountBalances + liquidAssets).toLocaleString());
+    
+    return accountBalances + liquidAssets;
   }
 
   private getOldestMember(members: Member[]): Member {
@@ -326,4 +338,5 @@ export const cashflowProjectionService = new LocalCashflowProjectionService(
   liabilityRepository,
   goalRepository,
   assetRepository,
+  accountRepository,  // ✅ 新增
 );
