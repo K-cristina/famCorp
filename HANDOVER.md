@@ -1,6 +1,6 @@
 # 家庭资产管理 MVP（家庭CFO）— 项目交接文档
 
-> 最后更新：2026-04-25
+> 最后更新：2026-04-25 (Phase 3 完成)
 
 ---
 
@@ -461,6 +461,78 @@ npx tsc --noEmit
 ---
 
 ## 十四、重大优化记录
+
+### 2026-04-25: Phase 3 数据一致性增强 - Repository层约束与同步工具
+
+**实施背景**: 
+- Phase 1/2 确立了"以Asset为唯一事实来源"的架构原则
+- 但缺乏Repository层的强制约束，用户仍可能创建无效关联
+- 需要自动化工具确保账户余额与资产总值的一致性
+
+**核心功能**:
+
+1. **AssetRepository.create() 添加有效性验证**:
+   ```typescript
+   // ✅ 验证 accountId 是否存在
+   if (input.accountId) {
+     const account = await accountRepository.getById(input.accountId);
+     if (!account) {
+       throw new Error(`关联账户不存在: ${input.accountId}`);
+     }
+     // ✅ 验证家族一致性
+     if (account.familyId !== input.familyId) {
+       throw new Error("资产关联的账户必须属于同一家族");
+     }
+   }
+   ```
+
+2. **AccountRepository.remove() 添加关联检查**:
+   ```typescript
+   // ✅ 检查是否有资产关联到此账户
+   const linkedAssets = allAssets.filter(asset => asset.accountId === id);
+   if (linkedAssets.length > 0) {
+     throw new Error(
+       `无法删除账户：有 ${linkedAssets.length} 个资产关联到此账户。`
+     );
+   }
+   ```
+
+3. **AccountSyncService 同步工具 (223行)**:
+   - `syncAccountBalances()`: 将账户余额同步到其关联资产总值
+   - `validateConsistency()`: 验证账户与资产的一致性（只读）
+   - `printAccountAssetMapping()`: 打印账户-资产映射摘要
+
+**TestingPage集成**:
+- 新增按钮："🔄 同步账户余额到资产总值"
+- 显示同步前后对比报告
+- Console输出详细日志
+
+**技术价值**:
+- ✅ **数据完整性**: 防止创建无效关联关系
+- ✅ **引用完整性**: 阻止删除有关联资产的账户
+- ✅ **自动化修复**: 提供一键同步工具解决不一致问题
+- ✅ **可观测性**: 详细的日志和报告便于调试
+
+**使用场景**:
+1. 用户手动触发"同步账户余额"操作
+2. 批量数据迁移后的一致性修复
+3. 定期数据健康检查
+
+**影响范围**:
+| 模块 | 变更 | 影响程度 |
+|------|------|----------|
+| AssetRepository | 添加accountId验证 | 🟡 中 |
+| AccountRepository | 添加关联检查 | 🟡 中 |
+| TestingPage | 新增同步按钮 | 🟢 低 |
+| 现有数据 | 无需修改 | 🟢 低 |
+
+**验证结果**:
+- ✅ TypeScript编译通过
+- ✅ 无法创建关联不存在账户的资产
+- ✅ 无法删除有关联资产的账户
+- ✅ 账户同步工具正常工作
+
+---
 
 ### 2026-04-25: 账户与资产架构重构 - 解决重复统计问题
 
