@@ -852,12 +852,18 @@ export function TestingPage() {
       )}
 
       <InfoCard title="一键操作">
+        {!ready && (
+          <p style={{ color: "#f59e0b", marginBottom: "12px" }}>
+            ⚠️ 数据库正在初始化，请稍候...
+          </p>
+        )}
         <div className="action-row">
           <button
             className="primary-button"
             type="button"
             onClick={handleSeed}
             disabled={!ready || seeding}
+            title={!ready ? "数据库初始化中..." : undefined}
           >
             {seeding ? "正在填充..." : "一键填充全部测试数据"}
           </button>
