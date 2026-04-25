@@ -9,6 +9,7 @@ import { ReportsPage } from "@/pages/reports";
 import { AssistantPage } from "@/pages/assistant";
 import { MePage } from "@/pages/me";
 import { TestingPage } from "@/pages/testing";
+import { DatabaseViewerPage } from "@/pages/database-viewer";
 
 export function AppRouter() {
   return (
@@ -24,6 +25,7 @@ export function AppRouter() {
           <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/me" element={<MePage />} />
           <Route path="/testing" element={<TestingPage />} />
+          <Route path="/db-viewer" element={<DatabaseViewerPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppProviders>
