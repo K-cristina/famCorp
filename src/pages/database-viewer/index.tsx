@@ -14,25 +14,32 @@ export function DatabaseViewerPage() {
   const [stores, setStores] = useState<StoreData[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedStore, setSelectedStore] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    console.log("DatabaseViewerPage: 开始加载数据...");
     async function loadData() {
       setLoading(true);
+      setError(null);
       try {
+        console.log("DatabaseViewerPage: 初始化 IndexedDB...");
         await indexedDbAdapter.init();
+        console.log("DatabaseViewerPage: IndexedDB 初始化成功");
         
         const storeDataList: StoreData[] = [];
         
         for (const storeName of Object.values(STORE_NAMES)) {
           try {
+            console.log(`DatabaseViewerPage: 加载 ${storeName}...`);
             const allData = await indexedDbAdapter.getAll(storeName as StoreName);
+            console.log(`DatabaseViewerPage: ${storeName} 有 ${allData.length} 条记录`);
             storeDataList.push({
               name: storeName,
               count: allData.length,
               data: allData,
             });
-          } catch (error) {
-            console.error(`Failed to load ${storeName}:`, error);
+          } catch (err) {
+            console.error(`Failed to load ${storeName}:`, err);
             storeDataList.push({
               name: storeName,
               count: 0,
@@ -41,11 +48,14 @@ export function DatabaseViewerPage() {
           }
         }
         
+        console.log("DatabaseViewerPage: 所有数据加载完成", storeDataList);
         setStores(storeDataList);
-      } catch (error) {
-        console.error("Failed to load database:", error);
+      } catch (err) {
+        console.error("Failed to load database:", err);
+        setError(err instanceof Error ? err.message : "加载数据库失败");
       } finally {
         setLoading(false);
+        console.log("DatabaseViewerPage: 加载状态更新为 false");
       }
     }
     
@@ -58,15 +68,14 @@ export function DatabaseViewerPage() {
     }
     
     try {
-      const transaction = await indexedDbAdapter.transaction(async () => {
-        const db = await (indexedDbAdapter as any).getDb();
-        const tx = db.transaction(storeName, "readwrite");
-        await tx.objectStore(storeName).clear();
-        return new Promise((resolve, reject) => {
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => reject(tx.error);
-        });
-      });
+      // 直接使用delete方法逐个删除（更安全）
+      const allData = await indexedDbAdapter.getAll(storeName as StoreName);
+      for (const item of allData) {
+        const record = item as any;
+        if (record && record.id) {
+          await indexedDbAdapter.delete(storeName as StoreName, record.id);
+        }
+      }
       
       // 重新加载数据
       const updatedStores = stores.map(store => 
@@ -77,6 +86,7 @@ export function DatabaseViewerPage() {
       setStores(updatedStores);
       alert(`已清空 ${storeName}`);
     } catch (error) {
+      console.error("清空失败:", error);
       alert(`清空失败: ${error}`);
     }
   };
@@ -101,6 +111,23 @@ export function DatabaseViewerPage() {
       <PageShell title="数据库查看器" subtitle="正在加载数据...">
         <InfoCard title="加载中">
           <p>请稍候...</p>
+        </InfoCard>
+      </PageShell>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageShell title="数据库查看器" subtitle="加载失败">
+        <InfoCard title="错误">
+          <p style={{ color: "#dc2626" }}>{error}</p>
+          <button 
+            className="action-link"
+            onClick={() => window.location.reload()}
+            style={{ marginTop: "12px" }}
+          >
+            刷新页面
+          </button>
         </InfoCard>
       </PageShell>
     );
