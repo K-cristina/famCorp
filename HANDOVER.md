@@ -260,6 +260,7 @@ e:\family_cfo\famcorp-chatgpt\
 | `docs/SEED_OPTIMIZATION_SUMMARY.md` | 测试数据优化总结、价值分析、经验沉淀 |
 | `docs/ASSET_GOAL_LINKING_FEATURE.md` | 资产关联目标功能实现、UI/UX 设计、业务价值 |
 | `docs/ASSET_GOAL_LINKING_TEST_GUIDE.md` | 资产关联功能测试指南、8个测试场景、边界情况 |
+| `docs/MVP_GAP_ANALYSIS.md` | MVP目标差距分析、Core Engine评估、实施路线图 |
 
 ### 数据库脚本 (`db/scripts/`)
 
