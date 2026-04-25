@@ -363,55 +363,57 @@ export function TestingPage() {
 
       // ======================================================================
       // 5. 账户管理 - 4个不同类型账户，覆盖高/中/低流动性
+      // ✅ 架构重构：以Asset为唯一事实来源，Account仅作为容器
+      //    已关联资产的账户，currentBalance设为0，避免重复计算
       // ======================================================================
       
-      // 账户1：建行活期（高流动性）
+      // 账户1：建行活期（高流动性）- 已关联资产，余额设为0
       const ccbChecking = await accountRepository.create({
         familyId,
         name: "建行活期",
         accountType: "debit",
         institutionName: "建设银行",
         currency: "CNY",
-        currentBalance: 45000,
+        currentBalance: 0,  // ✅ 已关联资产assetEmergency，避免重复计算
         liquidityLevel: "high",
         ownerMemberId: zhangming.id,
         isJointAccount: false,
       });
 
-      // 账户2：招行活期（高流动性，配偶账户）
+      // 账户2：招行活期（高流动性，配偶账户）- 已关联资产，余额设为0
       const cmbChecking = await accountRepository.create({
         familyId,
         name: "招行活期",
         accountType: "debit",
         institutionName: "招商银行",
         currency: "CNY",
-        currentBalance: 32000,
+        currentBalance: 0,  // ✅ 已关联资产assetMoneyMarket，避免重复计算
         liquidityLevel: "high",
         ownerMemberId: lina.id,
         isJointAccount: false,
       });
 
-      // 账户3：中信证券（中流动性，投资账户）
+      // 账户3：中信证券（中流动性，投资账户）- 已关联多个资产，余额设为0
       const broker = await accountRepository.create({
         familyId,
         name: "中信证券",
         accountType: "brokerage",
         institutionName: "中信证券",
         currency: "CNY",
-        currentBalance: 180000,
+        currentBalance: 0,  // ✅ 已关联assetEduFund/assetRetireBond/assetGold，避免重复计算
         liquidityLevel: "medium",
         ownerMemberId: zhangming.id,
         isJointAccount: false,
       });
 
-      // 账户4：公积金（低流动性，长期储蓄）
+      // 账户4：公积金（低流动性，长期储蓄）- 未关联资产，保留余额
       const providentFund = await accountRepository.create({
         familyId,
         name: "公积金",
         accountType: "pension",
         institutionName: "住房公积金中心",
         currency: "CNY",
-        currentBalance: 120000,
+        currentBalance: 120000,  // ✅ 未关联资产，保留余额
         liquidityLevel: "low",
         ownerMemberId: zhangming.id,
         isJointAccount: true,

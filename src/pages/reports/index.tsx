@@ -199,6 +199,77 @@ export function ReportsPage() {
       >
         {projection ? (
           <div>
+            {/* ✅ 新增：初始现金余额组成明细 */}
+            <div style={{ 
+              padding: "16px", 
+              marginBottom: "16px",
+              backgroundColor: "#f0f9ff", 
+              borderLeft: "4px solid #0ea5e9",
+              borderRadius: "4px"
+            }}>
+              <p style={{ margin: "0 0 8px 0", color: "#0369a1", fontWeight: "bold", fontSize: "16px" }}>
+                📊 初始现金余额组成
+              </p>
+              <div style={{ fontSize: "14px", color: "#0c4a6e" }}>
+                {(() => {
+                  // 计算初始现金余额 = 第一年年末余额 - 第一年净现金流
+                  const firstYear = projection.yearlyData[0];
+                  const initialCashBalance = firstYear ? firstYear.cashBalance - firstYear.netCashflow : 0;
+                  const monthlyExpense = firstYear ? firstYear.totalExpense / 12 : 0;
+                  const safetyMonths = monthlyExpense > 0 ? initialCashBalance / monthlyExpense : 0;
+                  
+                  return (
+                    <>
+                      <p style={{ margin: "4px 0" }}>
+                        • 高流动性资产总额: ¥{initialCashBalance.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}
+                      </p>
+                      <p style={{ margin: "4px 0" }}>
+                        • 月均支出: ¥{monthlyExpense.toLocaleString("zh-CN", { maximumFractionDigits: 0 })}
+                      </p>
+                      <p style={{ margin: "4px 0" }}>
+                        • 安全垫月数: {safetyMonths.toFixed(1)} 个月
+                      </p>
+                      
+                      {/* ✅ 新增：安全垫警告 */}
+                      {safetyMonths < 3 && (
+                        <div style={{ 
+                          marginTop: "12px",
+                          padding: "12px",
+                          backgroundColor: "#fef2f2",
+                          border: "1px solid #fecaca",
+                          borderRadius: "4px"
+                        }}>
+                          <p style={{ margin: 0, color: "#991b1b", fontWeight: "bold", fontSize: "14px" }}>
+                            ⚠️ 警告: 您的应急储备不足3个月!
+                          </p>
+                          <p style={{ margin: "8px 0 0 0", color: "#991b1b", fontSize: "13px" }}>
+                            建议至少保留3-6个月的支出作为应急金（当前: {safetyMonths.toFixed(1)}个月）
+                          </p>
+                        </div>
+                      )}
+                      
+                      {safetyMonths >= 3 && safetyMonths < 6 && (
+                        <div style={{ 
+                          marginTop: "12px",
+                          padding: "12px",
+                          backgroundColor: "#fffbeb",
+                          border: "1px solid #fde68a",
+                          borderRadius: "4px"
+                        }}>
+                          <p style={{ margin: 0, color: "#92400e", fontWeight: "bold", fontSize: "14px" }}>
+                            💡 提示: 您的应急储备处于警戒线
+                          </p>
+                          <p style={{ margin: "8px 0 0 0", color: "#92400e", fontSize: "13px" }}>
+                            建议增加到6个月以上以增强抗风险能力（当前: {safetyMonths.toFixed(1)}个月）
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+
             {/* 破产警告 */}
             {projection.bankruptcyYear && (
               <div style={{ 

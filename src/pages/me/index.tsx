@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAppServices } from "@/app/providers";
+import { useAppMode } from "@/app/mode-context";
 import { InfoCard } from "@/components/ui/info-card";
 import { PageShell } from "@/components/ui/page-shell";
 import type { Member } from "@/types/entities";
@@ -8,6 +9,7 @@ import type { Member } from "@/types/entities";
 export function MePage() {
   const navigate = useNavigate();
   const { ready, db, familyRepository, memberRepository } = useAppServices();
+  const { mode, isTestMode, switchToUserMode, switchToTestMode } = useAppMode();
   const [familyId, setFamilyId] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -171,19 +173,54 @@ export function MePage() {
 
       <InfoCard title="本地数据">
         <div className="action-row">
-          <Link className="action-link" to="/testing">
-            打开测试入口
-          </Link>
-          {/* 数据库查看器 - 仅开发环境 */}
-          {/* @ts-ignore - Vite 环境变量 */}
-          {import.meta.env.DEV && (
+          {/* ✅ 测试模式：显示测试入口 */}
+          {isTestMode && (
+            <Link className="action-link" to="/testing">
+              打开测试入口
+            </Link>
+          )}
+          
+          {/* ✅ 测试模式：显示数据库查看器 */}
+          {isTestMode && (
             <Link className="action-link" to="/db-viewer">
               数据库查看器
             </Link>
           )}
+          
           <button className="ghost-button" type="button" onClick={handleClearLocalData}>
             清空本地测试数据
           </button>
+        </div>
+      </InfoCard>
+
+      {/* ✅ 新增：模式切换卡片 */}
+      <InfoCard 
+        title="应用模式" 
+        hint={isTestMode ? "🧪 测试模式" : "👤 用户模式"}
+      >
+        <p style={{ fontSize: "14px", color: "#6b7280", marginBottom: "12px" }}>
+          {isTestMode 
+            ? "当前处于测试模式，可以使用测试数据和调试工具。" 
+            : "当前处于用户模式，仅显示核心业务功能。"}
+        </p>
+        <div className="action-row">
+          {isTestMode ? (
+            <button 
+              className="ghost-button" 
+              type="button" 
+              onClick={switchToUserMode}
+            >
+              切换到用户模式
+            </button>
+          ) : (
+            <button 
+              className="ghost-button" 
+              type="button" 
+              onClick={switchToTestMode}
+            >
+              切换到测试模式
+            </button>
+          )}
         </div>
       </InfoCard>
     </PageShell>
