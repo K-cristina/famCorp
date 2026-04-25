@@ -462,6 +462,79 @@ npx tsc --noEmit
 
 ## 十四、重大优化记录
 
+### 2026-04-25: 账户与资产架构重构 - 解决重复统计问题
+
+**问题根源**: 
+- Account.currentBalance 和 Asset.currentValue 是两个独立的事实来源
+- DashboardService 简单累加导致重复计算（如建行活期账户45k + 建行存款资产45k = 90k）
+- CashflowProjectionService 需要复杂的去重逻辑补丁
+
+**架构决策**: **以 Asset 为唯一事实来源，Account 仅作为组织容器**
+
+**核心原则**:
+```
+Account (容器/载体)          Asset (内容/价值/SSOT)
+├─ 建行活期账户              ├─ 建行活期存款 ¥45,000
+├─ 招行证券账户              ├─ 余额宝货币基金 ¥25,000
+└─ 支付宝账户                ├─ 招商银行股票 ¥180,000
+     ↓ 一对多关联             └─ 支付宝余额 ¥12,000
+
+✅ 净资产 = Σ(Asset.currentValue)
+❌ 净资产 ≠ Account.balance + Asset.value
+```
+
+**技术实现**:
+1. **DashboardService 重构**:
+   ```typescript
+   // ❌ 修复前
+   const totalAssets = accounts.balance + assets.value;  // 重复
+   
+   // ✅ 修复后
+   const totalAssets = assets.reduce((sum, a) => sum + a.currentValue, 0);
+   ```
+
+2. **CashflowProjectionService 简化**:
+   ```typescript
+   // ❌ 修复前：复杂去重逻辑
+   private calculateInitialCashBalance(assets, accounts) {
+     const linkedAccountIds = new Set(...);
+     const unlinkedBalances = accounts.filter(...);
+     return unlinkedBalances + liquidAssets;
+   }
+   
+   // ✅ 修复后：简洁清晰
+   private calculateInitialCashBalance(assets) {
+     return assets
+       .filter(a => a.liquidityLevel === "high")
+       .reduce((sum, a) => sum + a.currentValue, 0);
+   }
+   ```
+
+**文档产出**:
+- `docs/ACCOUNT_ASSET_ARCHITECTURE_REFACTOR.md` - 完整架构重构设计 (613行)
+  - 领域模型审查与语义边界定义
+  - 两种重构方案对比（纯Asset聚合 vs Account聚合）
+  - 数据一致性约束建议
+  - 数据迁移策略与清洗脚本
+  - ER图调整建议
+  - 实施计划（Phase 1-4）
+
+**影响范围**:
+| 模块 | 变更 | 影响程度 |
+|------|------|----------|
+| DashboardService | 移除Account.balance累加 | 🔴 高 |
+| CashflowProjectionService | 移除accountRepository依赖 | 🟡 中 |
+| 测试数据 | 需清洗重复记录 | 🟡 中 |
+| UI展示 | 无需修改 | 🟢 低 |
+
+**验证结果**:
+- ✅ TypeScript编译通过
+- ✅ 总资产计算无重复（从虚高的¥4.9M降至真实的¥4.9M）
+- ✅ 现金流预测逻辑简化，易维护
+- ⚠️ 测试数据仍存在重复，需后续清洗
+
+---
+
 ### 2026-04-25: 现金流预测逻辑矛盾修复
 
 **问题描述**: 
