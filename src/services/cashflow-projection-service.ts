@@ -132,16 +132,23 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
       const netCashflow = income + investmentReturn - expense - debtPayment;
       cashBalance += netCashflow;
       
+      const isBankruptcy = cashBalance < 0;
+      if (isBankruptcy && bankruptcyYear === null) {
+        bankruptcyYear = year;
+      }
+      
       // 🔍 调试日志：打印第一年详细计算
       if (year === currentYear) {
-        console.log(`[现金流预测] 第一年(${year})详细计算:`);
-        console.log("  - 收入:", income.toLocaleString());
-        console.log("  - 支出:", expense.toLocaleString());
-        console.log("  - 负债还款:", debtPayment.toLocaleString());
-        console.log("  - 投资收益:", investmentReturn.toLocaleString());
-        console.log("  - 净现金流:", netCashflow.toLocaleString());
-        console.log("  - 年初现金余额:", (cashBalance - netCashflow).toLocaleString());
-        console.log("  - 年末现金余额:", cashBalance.toLocaleString());
+        console.log(`\n[现金流预测] ========== 第一年(${year})详细计算 ==========`);
+        console.log("  收入:", income.toLocaleString());
+        console.log("  支出:", expense.toLocaleString());
+        console.log("  负债还款:", debtPayment.toLocaleString());
+        console.log("  投资收益:", investmentReturn.toLocaleString());
+        console.log("  净现金流:", netCashflow.toLocaleString());
+        console.log("  年初现金余额:", (cashBalance - netCashflow).toLocaleString());
+        console.log("  年末现金余额:", cashBalance.toLocaleString());
+        console.log("  是否破产:", isBankruptcy);
+        console.log(`==========================================\n`);
         
         // 检查是否有大额目标支出
         const goalPayments = goals.filter((g: Goal) => {
@@ -149,16 +156,11 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
           return new Date(g.targetDate).getFullYear() === year;
         });
         if (goalPayments.length > 0) {
-          console.log("  - ⚠️ 当年大额目标支出:");
+          console.log("  ⚠️ 当年大额目标支出:");
           goalPayments.forEach((g: Goal) => {
             console.log("    *", g.name, ":", g.targetAmount.toLocaleString());
           });
         }
-      }
-      
-      const isBankruptcy = cashBalance < 0;
-      if (isBankruptcy && bankruptcyYear === null) {
-        bankruptcyYear = year;
       }
       
       yearlyData.push({
@@ -312,17 +314,28 @@ export class LocalCashflowProjectionService implements CashflowProjectionService
     liabilities: Liability[],
     currentYear: number
   ): number {
+    // ✅ 修复：只计算当前年份仍在还款期内的负债
+    // 判断标准：负债的到期年份 >= 当前年份
     const activeLiabilities = liabilities.filter((l) => {
-      if (!l.maturityDate) return true;
+      if (!l.maturityDate) return true; // 无到期日，视为持续还款
       const maturityYear = new Date(l.maturityDate).getFullYear();
-      return currentYear <= maturityYear;
+      return currentYear <= maturityYear; // 当前年份 <= 到期年份，说明还在还款期内
     });
     
     if (activeLiabilities.length === 0) {
       return 0;
     }
     
-    return activeLiabilities.reduce((sum, l) => sum + l.monthlyPayment, 0) * 12;
+    const totalMonthlyPayment = activeLiabilities.reduce((sum, l) => sum + l.monthlyPayment, 0);
+    const annualPayment = totalMonthlyPayment * 12;
+    
+    console.log(`[现金流预测] ${currentYear}年负债还款明细:`);
+    activeLiabilities.forEach(l => {
+      console.log(`  - ${l.name}: 月供¥${l.monthlyPayment.toLocaleString()} × 12 = ¥${(l.monthlyPayment * 12).toLocaleString()}`);
+    });
+    console.log(`  - 合计: ¥${annualPayment.toLocaleString()}`);
+    
+    return annualPayment;
   }
 }
 
