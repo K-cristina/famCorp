@@ -19,6 +19,7 @@ import { onboardingService } from "@/services/onboarding-service";
 import { reportService } from "@/services/report-service";
 import { assistantService } from "@/services/assistant-service";
 import { goalPlanningService } from "@/services/goal-planning-service";
+import { AppModeProvider } from "@/app/mode-context";
 
 type AppServices = {
   ready: boolean;
@@ -107,7 +108,11 @@ export function AppProviders({ children }: PropsWithChildren) {
     );
   }
 
-  return <AppServicesContext.Provider value={value}>{children}</AppServicesContext.Provider>;
+  return (
+    <AppModeProvider>
+      <AppServicesContext.Provider value={value}>{children}</AppServicesContext.Provider>
+    </AppModeProvider>
+  );
 }
 
 export function useAppServices(): AppServices {

@@ -34,16 +34,32 @@ export class LocalDashboardService implements DashboardService {
       this.liabilities.listByFamily(familyId),
       this.cashflows.getMonthlySummary(familyId, currentMonth),
     ]);
-    const urgentGoal = goals.slice().sort((a, b) => b.priorityScore - a.priorityScore)[0] ?? null;
-    const totalFundingGap = goals.reduce((sum, goal) => sum + goal.fundingGap, 0);
-    const totalAccountBalances = accounts.reduce((sum, account) => sum + account.currentBalance, 0);
-    const totalAssetValues = assets.reduce((sum, asset) => sum + asset.currentValue, 0);
+    
+    // ✅ 架构重构：以 Asset 为唯一事实来源，不再累加 Account.balance
+    // 理由：Asset.currentValue 是真实价值，Account.currentBalance 可能与 Asset 重复
+    const totalAssets = assets.reduce((sum, asset) => sum + asset.currentValue, 0);
+    
     const totalLiabilityValues = liabilities.reduce(
       (sum, liability) => sum + liability.principalBalance,
       0,
     );
-    const totalAssets = totalAccountBalances + totalAssetValues;
     const netWorth = totalAssets - totalLiabilityValues;
+    
+    // 可选：按流动性分组统计（用于后续功能扩展）
+    const liquidAssets = assets
+      .filter(a => a.liquidityLevel === "high")
+      .reduce((sum, a) => sum + a.currentValue, 0);
+    
+    console.log("[Dashboard] 资产计算详情:");
+    console.log("  - 总资产 (仅Asset):", totalAssets.toLocaleString());
+    console.log("  - 高流动性资产:", liquidAssets.toLocaleString());
+    console.log("  - 总负债:", totalLiabilityValues.toLocaleString());
+    console.log("  - 净资产:", netWorth.toLocaleString());
+    console.log("  - 账户数量:", accounts.length, "(仅用于组织，不参与计算)");
+    console.log("  - 资产数量:", assets.length);
+
+    const urgentGoal = goals.slice().sort((a, b) => b.priorityScore - a.priorityScore)[0] ?? null;
+    const totalFundingGap = goals.reduce((sum, goal) => sum + goal.fundingGap, 0);
 
     return {
       familyName: family.name,

@@ -53,3 +53,6 @@ coverage/
 
 # Workbuddy specific
 .workbuddy/
+
+# Lingma AI assistant
+.lingma/

@@ -62,3 +62,25 @@ export interface AssistantConversationViewModel {
     createdAt: string;
   }>;
 }
+
+export interface CashflowProjectionViewModel {
+  summary: {
+    currentAge: number;
+    projectionYears: number;
+    bankruptcyRisk: "none" | "low" | "medium" | "high";
+    bankruptcyYear: number | null;
+    minCashBalance: number;
+    finalCashBalance: number;
+  };
+  yearlyData: Array<{
+    year: number;
+    age: number;
+    income: number;
+    expense: number;
+    debtPayment: number;
+    netCashflow: number;
+    cashBalance: number;
+    warning?: string; // 如: "资金断裂!"
+  }>;
+  recommendations: string[];
+}
