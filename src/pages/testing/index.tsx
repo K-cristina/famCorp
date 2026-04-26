@@ -539,9 +539,9 @@ export function TestingPage() {
         name: "房贷（剩余）",
         liabilityType: "mortgage",
         ownerMemberId: zhangming.id,
-        principalBalance: 1500000,
+        principalBalance: 800000,
         interestRate: 0.038,
-        monthlyPayment: 7800,
+        monthlyPayment: 3800, // 调整：年收入55,000下合理月供
         maturityDate: "2048-06-01", // 24年后到期
         securedByAssetId: assetHouse.id, // 由房产抵押
         purpose: "购买自住房",
@@ -554,9 +554,9 @@ export function TestingPage() {
         name: "车贷（剩余）",
         liabilityType: "car_loan",
         ownerMemberId: lina.id,
-        principalBalance: 60000,
+        principalBalance: 30000,
         interestRate: 0.045, // 高于投资回报率，应优先还清
-        monthlyPayment: 3200,
+        monthlyPayment: 1500, // 调整：合理月供
         maturityDate: "2028-12-01", // 4.5年后到期
         securedByAssetId: null,
         purpose: "购买家用轿车",
@@ -569,9 +569,9 @@ export function TestingPage() {
         name: "信用卡欠款",
         liabilityType: "credit_card",
         ownerMemberId: zhangming.id,
-        principalBalance: 15000,
+        principalBalance: 8000,
         interestRate: 0.18, // 18%年化，非常高
-        monthlyPayment: 1500,
+        monthlyPayment: 800, // 调整：合理月供
         maturityDate: "2026-12-01", // 8个月后到期，紧急
         securedByAssetId: null,
         purpose: "日常消费透支",
